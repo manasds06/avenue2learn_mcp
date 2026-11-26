@@ -154,6 +154,45 @@ Python 3.11+ · MCP ≥2.0 (`MCPServer`) · httpx · Playwright (login only) · 
 
 Deliberately absent: any LLM SDK.
 
+## Retrieval evaluation
+
+`evals/` scores `search_course_content` against a labelled question set, through the server's own ranking code (`rag/retrieve.py`), at the server's `top_k=8`:
+
+```bash
+.venv/bin/python evals/run_retrieval_eval.py --failures
+```
+
+It compares BM25 only, embeddings only and RRF, each with and without document headings in the keyword index. It reports Hit@k, MRR with a bootstrap 95% CI, page-level hits, distinct documents per result list, per-question paired comparisons and latency, and it writes per-question results to `evals/results/`. Relevance is judged per document by regex, so every duplicate copy of a lecture counts. Labels that match no indexed document stop the run.
+
+Index used: 12 courses, 434 documents, 8,048 chunks, bge-small-en-v1.5. Question set: 97 questions across 6 types.
+
+### Result: document headings in the keyword index (schema v2)
+
+The first run found that the keyword leg did badly on queries that name a document ("2021 practice exam answer key", "Test 1 2011 solutions"). Its MRR on those was 0.57. The embedding leg already saw file names, because `chunk.file_context_header` is prepended before embedding. FTS indexed only the chunk body, so BM25 never did.
+
+Schema v2 adds a `heading` column to `chunks_fts` holding course, module, title and file or thread name, with equal BM25 weight. Existing indexes migrate in place on open: the FTS table is rebuilt from `chunks` and `documents` in one transaction, with no re-download and no re-embedding.
+
+| config (served = RRF + penalties) | Hit@1 | Hit@8 | MRR@8 (95% CI) | misses |
+|---|---|---|---|---|
+| v1: served, body-only keywords | 0.74 | 0.94 | 0.805 (0.73–0.87) | 6 |
+| **v2: served, with headings** | **0.78** | **0.97** | **0.842** (0.78–0.90) | **3** |
+| BM25 only, body → headings | 0.67 → 0.74 | 0.91 → 0.94 | 0.745 → 0.801 | |
+| embeddings only (unchanged) | 0.75 | 0.97 | 0.829 | |
+
+- Per question, v2 beats v1 on 11, ties on 84 and loses on 2 (two-sided sign test p = 0.02). The CIs overlap; the paired comparison is the evidence for the change.
+- BM25 MRR on name lookups rose from 0.57 to 0.80.
+- Fusion now edges past embeddings alone (14 better, 11 worse), but that is not significant (p = 0.69).
+- Paraphrase queries did not improve (0.70 → 0.69).
+- Cost: distinct documents per 8 results fell from 4.7 to 4.6, because a name match pulls several chunks of the same file. Query latency is 11 ms at p50 and 16 ms at p95.
+
+Still open:
+
+- The 3 remaining misses are abbreviation mismatches ("homework 2" vs `hw2`, "winter 2025" vs `W25`) and one outline page.
+- The role penalty never fires, because every indexed discussion post has `author_role = "Unknown"`.
+- Many lectures are indexed in two or three copies.
+
+v1 of the question set was drafted with an AI assistant from the index and checked against chunk text. Questions you have actually asked are worth more, so add them to `evals/retrieval_questions.jsonl`.
+
 ## Next step
 
 **Step 0a — twenty minutes, before writing anything.** Install an existing D2L MCP server (`npx brightspace-mcp-server@latest`) and point it at Avenue. If it lists your courses, the cookie-session auth premise is validated. If it fails, *how* it fails tells us what McMaster's Entra chain does to browser automation.

@@ -22,7 +22,15 @@ import numpy as np
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = "1"
+# v2: chunks_fts gained a `heading` column (course, module, title, file or
+# thread name). v1 indexes are migrated in place on open; see _migrate_fts.
+SCHEMA_VERSION = "2"
+
+# BM25 column weights. The heading is short and repeated on every chunk of a
+# document, so it is weighted equal to the body rather than boosted: a boost
+# would let a file-name match outrank the chunk that actually answers.
+BODY_WEIGHT = 1.0
+HEADING_WEIGHT = 1.0
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -73,8 +81,13 @@ CREATE INDEX IF NOT EXISTS idx_chunk_course ON chunks(org_unit_id);
 
 -- Standalone (not contentless) FTS5: slightly duplicative, far less
 -- error-prone than external-content triggers.
+--
+-- `heading` holds the document's names. The embedding already sees them via
+-- chunk.file_context_header, but the stored body does not, so before v2 the
+-- keyword leg could not match "2021 practice exam answer key" against a file
+-- of that name -- the exact identifier queries BM25 exists to answer.
 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts
-    USING fts5(text, chunk_id UNINDEXED, tokenize='porter unicode61');
+    USING fts5(text, heading, chunk_id UNINDEXED, tokenize='porter unicode61');
 
 CREATE TABLE IF NOT EXISTS watermarks (
     org_unit_id INTEGER NOT NULL,
@@ -128,11 +141,52 @@ class Store:
 
     def _init(self) -> None:
         with self.tx() as conn:
+            # A v1 chunks_fts already exists, so the CREATE IF NOT EXISTS in
+            # _SCHEMA leaves it alone. Migrate it before (re)running the schema.
+            self._migrate_fts(conn)
             conn.executescript(_SCHEMA)
             conn.execute(
-                "INSERT OR IGNORE INTO index_meta(key, value) VALUES ('schema_version', ?)",
+                "INSERT INTO index_meta(key, value) VALUES ('schema_version', ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 (SCHEMA_VERSION,),
             )
+
+    @staticmethod
+    def _migrate_fts(conn: sqlite3.Connection) -> None:
+        """v1 -> v2: rebuild chunks_fts with a heading column.
+
+        FTS5 tables cannot ALTER ADD COLUMN, so the table is dropped and
+        refilled from chunks + documents. Every input is already in the
+        database: no download, no re-embedding.
+
+        The explicit BEGIN matters: Python's sqlite3 does not open a
+        transaction for DDL, so without it DROP TABLE would commit on its own
+        and a failed refill would leave an empty keyword index behind.
+        """
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(chunks_fts)").fetchall()]
+        if not cols or "heading" in cols:
+            return  # fresh database, or already v2
+        log.info("migrating keyword index to schema v2 (adding document headings)")
+        conn.commit()  # close any implicit transaction so BEGIN is legal
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            conn.execute("DROP TABLE chunks_fts")
+            conn.execute(
+                "CREATE VIRTUAL TABLE chunks_fts USING fts5("
+                "text, heading, chunk_id UNINDEXED, tokenize='porter unicode61')"
+            )
+            rows = conn.execute(
+                "SELECT c.chunk_id, c.text, d.* FROM chunks c "
+                "JOIN documents d ON d.doc_id = c.doc_id"
+            ).fetchall()
+            conn.executemany(
+                "INSERT INTO chunks_fts(text, heading, chunk_id) VALUES (?, ?, ?)",
+                [(r["text"], heading_for(dict(r)), int(r["chunk_id"])) for r in rows],
+            )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
 
     # --- meta -------------------------------------------------------------
 
@@ -331,6 +385,10 @@ class Store:
         if not chunks:
             return 0
         with self.tx() as conn:
+            doc = conn.execute(
+                "SELECT * FROM documents WHERE doc_id = ?", (doc_id,)
+            ).fetchone()
+            heading = heading_for(dict(doc)) if doc else ""
             for ch in chunks:
                 emb = ch.get("embedding")
                 blob = (
@@ -353,8 +411,8 @@ class Store:
                     ),
                 )
                 conn.execute(
-                    "INSERT INTO chunks_fts(text, chunk_id) VALUES (?, ?)",
-                    (ch["text"], int(cur.lastrowid or 0)),
+                    "INSERT INTO chunks_fts(text, heading, chunk_id) VALUES (?, ?, ?)",
+                    (ch["text"], heading, int(cur.lastrowid or 0)),
                 )
         self._vec_cache = None
         return len(chunks)
@@ -392,18 +450,30 @@ class Store:
         return mat[mask], [ids[i] for i in mask]
 
     def fts_search(
-        self, query: str, limit: int, org_unit_id: int | None = None
+        self,
+        query: str,
+        limit: int,
+        org_unit_id: int | None = None,
+        *,
+        use_heading: bool = True,
+        heading_weight: float = HEADING_WEIGHT,
     ) -> list[tuple[int, float]]:
-        """BM25 keyword search. Returns (chunk_id, rank) ascending by rank."""
+        """BM25 keyword search. Returns (chunk_id, rank) ascending by rank.
+
+        `use_heading=False` restricts matching to the body -- the v1
+        behaviour, kept so the eval can measure the heading column's effect.
+        """
         match = _fts_query(query)
         if not match:
             return []
+        if not use_heading:
+            match = f"text : ({match})"
         sql = (
-            "SELECT f.chunk_id AS chunk_id, bm25(chunks_fts) AS score "
+            "SELECT f.chunk_id AS chunk_id, bm25(chunks_fts, ?, ?) AS score "
             "FROM chunks_fts f JOIN chunks c ON c.chunk_id = f.chunk_id "
             "WHERE chunks_fts MATCH ?"
         )
-        params: list[Any] = [match]
+        params: list[Any] = [BODY_WEIGHT, heading_weight, match]
         if org_unit_id is not None:
             sql += " AND c.org_unit_id = ?"
             params.append(org_unit_id)
@@ -463,6 +533,27 @@ class Store:
             "schema_version": self.get_meta("schema_version"),
             "path": str(self.path),
         }
+
+
+def heading_for(doc: dict[str, Any]) -> str:
+    """The names a student uses for a document, as keyword-searchable text.
+
+    Mirrors what chunk.file_context_header / discussion_context_header put in
+    front of the embedded text, so both legs see the same names. File-name
+    punctuation needs no cleanup: unicode61 splits "hw2_3-4O03_26.pdf" into
+    hw2 / 3 / 4o03 / 26 / pdf.
+    """
+    if doc.get("source_type") == "discussion":
+        bits = [doc.get("course_name"), doc.get("forum_name"), doc.get("thread_name")]
+    else:
+        title = doc.get("title")
+        bits = [
+            doc.get("course_name"),
+            doc.get("module_path"),
+            title if title != doc.get("file_name") else None,
+            doc.get("file_name"),
+        ]
+    return " — ".join(str(b) for b in bits if b)
 
 
 def _fts_query(query: str) -> str:

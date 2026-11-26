@@ -35,3 +35,6 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Per-run eval output (lists course file names)
+evals/results/
