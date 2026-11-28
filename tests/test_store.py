@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from avenue_mcp.rag.store import Store
+from avenue_mcp.rag.store import SCHEMA_VERSION, Store
 
 
 @pytest.fixture()
@@ -74,13 +74,13 @@ class TestSchema:
         assert store.stats()["documents"] == 0
 
     def test_schema_version_recorded(self, store):
-        assert store.get_meta("schema_version") == "1"
+        assert store.get_meta("schema_version") == SCHEMA_VERSION
 
     def test_reopen_is_idempotent(self, tmp_path):
         p = tmp_path / "i.db"
         Store(p)
         again = Store(p)
-        assert again.get_meta("schema_version") == "1"
+        assert again.get_meta("schema_version") == SCHEMA_VERSION
 
 
 class TestDocuments:

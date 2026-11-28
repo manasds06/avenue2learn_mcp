@@ -1,0 +1,105 @@
+// Retrieval eval set. One JSON object per line; lines starting with // are comments.
+// v1 was drafted with an AI assistant from the synced index, then labels were
+// checked against chunk text. Add questions you have actually asked; they are
+// the ones that matter. "relevant" targets are regexes over file/thread name
+// (case-insensitive) so every copy of a duplicated lecture counts. "pages" is optional.
+// Courses: 639349 MATH 1ZC3 | 644672 PHYS 1D03 | 641926 PHYS 1E03 | 627566 CHEM 1E03
+//          781481 SE 3O03 | 784295 SE 3DB3 | 800761 STATS 3Y03 | 781264 SE 3RA3
+//          803603 SE 3BB4 | 630557 ENG 1P13 | 645428 ENG 1EE0
+{"id":"math-final-weight","type":"logistics","course":639349,"query":"how much is the final exam worth in 1ZC3","relevant":[{"course":639349,"file":"Course Outline","pages":[4]}]}
+{"id":"math-makeup","type":"paraphrase","course":639349,"query":"if I bomb an assignment is there extra work I can do to make it up","relevant":[{"course":639349,"file":"Course Outline","pages":[4]}]}
+{"id":"math-msaf-note","type":"logistics","course":639349,"query":"what shows up on the marks page after my MSAF is received","relevant":[{"course":639349,"file":"Course Outline","pages":[5]}]}
+{"id":"math-t1-key","type":"identifier","course":639349,"query":"Test 1 answer keys","relevant":[{"course":639349,"file":"Test #1 Answer Keys"}]}
+{"id":"math-ch10-sol","type":"identifier","course":639349,"query":"chapter 10 partial solutions","relevant":[{"course":639349,"file":"Chap\\. 10 Partial Solutions"}]}
+{"id":"math-study","type":"paraphrase","course":639349,"query":"tips for preparing effectively for this math course","relevant":[{"course":639349,"file":"How To Study"}]}
+{"id":"math-etext","type":"logistics","course":639349,"query":"how do I get access to the online textbook","relevant":[{"course":639349,"file":"E-Text"}]}
+{"id":"math-help","type":"paraphrase","course":639349,"query":"where can I go if I'm stuck and need help with the material","relevant":[{"course":639349,"file":"Looking For Help"}]}
+{"id":"math-topics","type":"logistics","course":639349,"query":"major topics covered eigenvalues determinants vector spaces","relevant":[{"course":639349,"file":"Course Outline"}]}
+{"id":"p1d-engagement","type":"logistics","course":644672,"query":"what happens to the exam weight if my engagement mark is zero","relevant":[{"course":644672,"file":"Introductory Mechanics - F2024","pages":[6]}]}
+{"id":"p1d-msaf-loncapa","type":"logistics","course":644672,"query":"can I use an MSAF for a missed LONCAPA assignment","relevant":[{"course":644672,"file":"Introductory Mechanics - F2024","pages":[8]}]}
+{"id":"p1d-test-coverage","type":"paraphrase","course":644672,"query":"which weeks of material are on each midterm","relevant":[{"course":644672,"file":"Introductory Mechanics - F2024","pages":[7]}]}
+{"id":"p1d-iclicker","type":"identifier","course":644672,"query":"iClicker join code for section C02","relevant":[{"course":644672,"file":"iClicker Registration"}]}
+{"id":"p1d-ta-emails","type":"logistics","course":644672,"query":"tutorial TA email addresses","relevant":[{"course":644672,"file":"Tutorial_TAs_emails"}]}
+{"id":"p1d-lab4","type":"logistics","course":644672,"query":"what room and time is lab 4","relevant":[{"course":644672,"file":"Lab and Tutorial Schedule"}]}
+{"id":"p1d-textbook-ch","type":"logistics","course":644672,"query":"which Serway chapters go with each week","relevant":[{"course":644672,"file":"Introductory Mechanics - F2024","pages":[5]}]}
+{"id":"p1d-torque","type":"concept","course":644672,"query":"how to calculate torque about a pivot point","relevant":[{"course":644672,"file":"Torque|Rotation Dynamic|StaticEquilibrium|review"}]}
+{"id":"p1d-rolling","type":"concept","course":644672,"query":"kinetic energy of a ball rolling without slipping","relevant":[{"course":644672,"file":"Rolling|Rotational Energy|review"}]}
+{"id":"p1d-equilibrium","type":"paraphrase","course":644672,"query":"a ladder leaning against a wall that doesn't slide or tip, what conditions must hold","relevant":[{"course":644672,"file":"StaticEquilibrium|review"}]}
+{"id":"p1d-collision","type":"concept","course":644672,"query":"difference between elastic and inelastic collisions","relevant":[{"course":644672,"file":"Collision|Momentum|review"}]}
+{"id":"p1d-shm","type":"concept","course":644672,"query":"period of a mass on a spring in simple harmonic motion","relevant":[{"course":644672,"file":"Oscillatory|review"}]}
+{"id":"p1d-projectile","type":"concept","course":644672,"query":"projectile launched at an angle maximum range","relevant":[{"course":644672,"file":"2D|luke-lecture 5|review"}]}
+{"id":"p1d-workenergy","type":"concept","course":644672,"query":"work-energy theorem net work equals change in kinetic energy","relevant":[{"course":644672,"file":"Energy|Work|review"}]}
+{"id":"p1d-skater","type":"paraphrase","course":644672,"query":"why does a figure skater spin faster when pulling arms in","relevant":[{"course":644672,"file":"Angular ?Momentum|review"}]}
+{"id":"p1d-centripetal","type":"concept","course":644672,"query":"centripetal acceleration in uniform circular motion","relevant":[{"course":644672,"file":"Circular|review"}]}
+{"id":"p1d-com","type":"concept","course":644672,"query":"finding the center of mass of a system of particles","relevant":[{"course":644672,"file":"C0fM|Center ?of ?Mass|review"}]}
+{"id":"p1d-friction","type":"concept","course":644672,"query":"block on an incline with kinetic friction free body diagram","relevant":[{"course":644672,"file":"Newton|review"}]}
+{"id":"p1e-gauss","type":"concept","course":641926,"query":"using Gauss's law for the field of a charged spherical shell","relevant":[{"course":641926,"file":"Gauss|Final Review"}]}
+{"id":"p1e-capacitors","type":"concept","course":641926,"query":"equivalent capacitance of capacitors in series and parallel","relevant":[{"course":641926,"file":"Capacitance|Final Review"}]}
+{"id":"p1e-kirchhoff","type":"concept","course":641926,"query":"Kirchhoff's loop rule sign conventions","relevant":[{"course":641926,"file":"Kirchhoff|DC circuit|Final Review"}]}
+{"id":"p1e-rc","type":"concept","course":641926,"query":"time constant when charging a capacitor through a resistor","relevant":[{"course":641926,"file":"RC Circuit|DC circuit|Final Review"}]}
+{"id":"p1e-lenz","type":"paraphrase","course":641926,"query":"which way does the induced current flow when the magnet moves toward the loop","relevant":[{"course":641926,"file":"Lenz|Induction|Faraday|Homework - 7|Final Review"}]}
+{"id":"p1e-faraday","type":"concept","course":641926,"query":"Faraday's law induced emf from changing magnetic flux","relevant":[{"course":641926,"file":"Faraday|Induction|Lenz|Homework - 7|Final Review"}]}
+{"id":"p1e-lorentz","type":"concept","course":641926,"query":"magnetic force on a moving charged particle","relevant":[{"course":641926,"file":"Magnetic Field|Magnectis Field|Final Review"}]}
+{"id":"p1e-biot","type":"concept","course":641926,"query":"Biot-Savart law magnetic field of a long straight wire","relevant":[{"course":641926,"file":"Magnetic Source|Final Review"}]}
+{"id":"p1e-potential","type":"concept","course":641926,"query":"electric potential energy of a pair of point charges","relevant":[{"course":641926,"file":"Potential|Final Review"}]}
+{"id":"p1e-solenoid","type":"concept","course":641926,"query":"self inductance of a solenoid","relevant":[{"course":641926,"file":"Inductance|Final Review"}]}
+{"id":"p1e-wave","type":"concept","course":641926,"query":"speed of a wave on a stretched string","relevant":[{"course":641926,"file":"Wave|Final Review"}]}
+{"id":"p1e-resistivity","type":"concept","course":641926,"query":"resistivity current density and drift velocity","relevant":[{"course":641926,"file":"Current-Resistance|Current and power|Final Review"}]}
+{"id":"p1e-coulomb","type":"paraphrase","course":641926,"query":"how hard do two charged particles push on each other depending on distance","relevant":[{"course":641926,"file":"Electric Charge|Electric Force|Module 1|Final Review"}]}
+{"id":"p1e-t1-2011","type":"identifier","course":641926,"query":"Test 1 2011 solutions","relevant":[{"course":641926,"file":"Test 1 2011"}]}
+{"id":"p1e-exam-key","type":"identifier","course":641926,"query":"2021 practice exam answer key","relevant":[{"course":641926,"file":"Practice Exam-2021"}]}
+{"id":"p1e-suggested","type":"identifier","course":641926,"query":"suggested problem numbers Serway Jewett 10th edition","relevant":[{"course":641926,"file":"Suggested Problem"}]}
+{"id":"p1e-formula","type":"identifier","course":641926,"query":"formula sheet","relevant":[{"course":641926,"file":"Formula Sheet"},{"course":641926,"file":"Test1-Questions","pages":[8]},{"course":641926,"file":"Test2-Questions","pages":[7,8]}]}
+{"id":"p1e-crowdmark","type":"logistics","course":641926,"query":"how do I submit my lab work on CrowdMark","relevant":[{"course":641926,"file":"CrowdMark"}]}
+{"id":"p1e-w25-t2","type":"identifier","course":641926,"query":"winter 2025 test 2 solutions","relevant":[{"course":641926,"file":"W25-Test ?2"}]}
+{"id":"chem-scheme","type":"logistics","course":627566,"query":"chem marking scheme weighting options for term tests","relevant":[{"course":627566,"file":"Course Info Sheets","pages":[8]}]}
+{"id":"chem-quiz-attempts","type":"logistics","course":627566,"query":"how many attempts do I get on the Avenue quizzes","relevant":[{"course":627566,"file":"Course Info Sheets","pages":[6]}]}
+{"id":"chem-postlab","type":"logistics","course":627566,"query":"how long do I have to finish the post-lab assignment","relevant":[{"course":627566,"file":"Course Info Sheets","pages":[7]}]}
+{"id":"chem-final-msaf","type":"logistics","course":627566,"query":"can I use an MSAF if I miss the final exam","relevant":[{"course":627566,"file":"Course Info Sheets","pages":[11]}]}
+{"id":"chem-stemble-code","type":"discussion","course":627566,"query":"stemble says invalid access code","relevant":[{"course":627566,"thread":"Lab Admin"}]}
+{"id":"chem-labcoat","type":"discussion","course":627566,"query":"can I wear my own lab coat with elastic cuffs","relevant":[{"course":627566,"thread":"Lab Admin"}]}
+{"id":"chem-snow","type":"discussion","course":627566,"query":"my lab got cancelled because of the snow day, will it be rescheduled","relevant":[{"course":627566,"thread":"Lab Admin"}]}
+{"id":"chem-pen","type":"discussion","course":627566,"query":"do I have to write in pen in my lab notebook","relevant":[{"course":627566,"thread":"Lab Admin"}]}
+{"id":"chem-stemble-regrade","type":"discussion","course":627566,"query":"who do I contact if I think the AI grader marked my lab wrong","relevant":[{"course":627566,"thread":"Lab Admin"}]}
+{"id":"chem-gibbs","type":"concept","course":627566,"query":"Gibbs free energy and whether a reaction is spontaneous","relevant":[{"course":627566,"file":"Gibbs|Thermochemistry|Test 2"}]}
+{"id":"chem-equilibrium","type":"concept","course":627566,"query":"Le Chatelier's principle shifting equilibrium","relevant":[{"course":627566,"file":"Equilibrium|Test 2"},{"course":627566,"thread":"Exp 3"}]}
+{"id":"chem-periodic","type":"concept","course":627566,"query":"periodic trends in ionization energy and atomic radius","relevant":[{"course":627566,"file":"Periodic|Test 1"}]}
+{"id":"chem-electrochem","type":"concept","course":627566,"query":"cell potential of a galvanic cell","relevant":[{"course":627566,"file":"Electrochemistry|Formula Sheet"},{"course":627566,"thread":"Exp 5"}]}
+{"id":"lo-late","type":"logistics","course":781481,"query":"late penalty for assignments","relevant":[{"course":781481,"file":"outline","pages":[5]}]}
+{"id":"lo-ai","type":"logistics","course":781481,"query":"is generative AI allowed in this course","relevant":[{"course":781481,"file":"outline","pages":[8]}]}
+{"id":"lo-textbook","type":"paraphrase","course":781481,"query":"do I need to buy a book for linear optimization","relevant":[{"course":781481,"file":"outline","pages":[3]}]}
+{"id":"lo-simplex","type":"concept","course":781481,"query":"simplex method pivoting and choosing the entering variable","relevant":[{"course":781481,"file":"simplex|midterm|final|hw"}]}
+{"id":"lo-geo","type":"concept","course":781481,"query":"feasible region and vertices geometric view","relevant":[{"course":781481,"file":"3_geo|intro|midterm|final"}]}
+{"id":"lo-mid25-sol","type":"identifier","course":781481,"query":"2025 midterm solutions","relevant":[{"course":781481,"file":"midterm_sol_3-4O03_25"}]}
+{"id":"lo-hw2","type":"identifier","course":781481,"query":"homework 2","relevant":[{"course":781481,"file":"hw2"}]}
+{"id":"lo-modeling","type":"paraphrase","course":781481,"query":"turning a word problem into an LP with decision variables and constraints","relevant":[{"course":781481,"file":"2_modeling|1_intro|midterm|final|hw"}]}
+{"id":"db-db2","type":"logistics","course":784295,"query":"how do I connect to the DB2 server from off campus","relevant":[{"course":784295,"file":"Accessing the DB2"}]}
+{"id":"db-ta-hours","type":"logistics","course":784295,"query":"TA office hours","relevant":[{"course":784295,"file":"Outline","pages":[2]}]}
+{"id":"db-missed-midterm","type":"logistics","course":784295,"query":"what if I miss the midterm","relevant":[{"course":784295,"file":"Outline","pages":[5]}]}
+{"id":"db-textbook","type":"logistics","course":784295,"query":"required textbook for databases","relevant":[{"course":784295,"file":"Outline","pages":[2]}]}
+{"id":"db-practice","type":"identifier","course":784295,"query":"practice midterm","relevant":[{"course":784295,"file":"PracticeMidterm|MidtermReview"}]}
+{"id":"db-er","type":"concept","course":784295,"query":"translating an ER diagram into relational tables","relevant":[{"course":784295,"file":"ans3ed|MidtermReview|PracticeMidterm|intro|Outline"}]}
+{"id":"st-schemes","type":"logistics","course":800761,"query":"how is my final grade calculated, is there a better-of option","relevant":[{"course":800761,"file":"Course Outline","pages":[3]}]}
+{"id":"st-grace","type":"logistics","course":800761,"query":"grace period for late homework","relevant":[{"course":800761,"file":"Course Outline","pages":[6]}]}
+{"id":"st-calc","type":"paraphrase","course":800761,"query":"which calculator can I bring to the exam","relevant":[{"course":800761,"file":"Course Outline","pages":[3]}]}
+{"id":"st-sample-mt","type":"identifier","course":800761,"query":"sample midterm 1","relevant":[{"course":800761,"file":"Sample Midterm"}]}
+{"id":"st-total-prob","type":"concept","course":800761,"query":"law of total probability and Bayes theorem","relevant":[{"course":800761,"file":"(Lecture |\\bL)[45]\\b|Sample Midterm"}]}
+{"id":"ra-ai","type":"logistics","course":781264,"query":"can I use ChatGPT to write the requirements","relevant":[{"course":781264,"file":"Project Instructions","pages":[7]}]}
+{"id":"ra-software","type":"logistics","course":781264,"query":"what tools do we need to build the requirements document","relevant":[{"course":781264,"file":"Project Instructions","pages":[3]}]}
+{"id":"ra-windows","type":"paraphrase","course":781264,"query":"is there a way to get early feedback on our milestones for bonus marks","relevant":[{"course":781264,"file":"Project Instructions","pages":[2]}]}
+{"id":"ra-charter","type":"identifier","course":781264,"query":"team charter example","relevant":[{"course":781264,"file":"Team charter"}]}
+{"id":"bb-runnable","type":"concept","course":803603,"query":"create a thread in Java by implementing Runnable","relevant":[{"course":803603,"file":"Tutorial ?1"}]}
+{"id":"bb-parallel","type":"concept","course":803603,"query":"difference between concurrency and parallelism","relevant":[{"course":803603,"file":"Tutorial ?1"}]}
+{"id":"bb-ltsa","type":"logistics","course":803603,"query":"install the LTSA tool","relevant":[{"course":803603,"file":"Tutorial ?1"}]}
+{"id":"p13-python","type":"logistics","course":630557,"query":"install python for the Quanser lab software","relevant":[{"course":630557,"file":"Install - Python"}]}
+{"id":"p13-report","type":"identifier","course":630557,"query":"project report template","relevant":[{"course":630557,"file":"Report_Template"}]}
+{"id":"ee-pitch","type":"logistics","course":645428,"query":"how long should an elevator pitch be","relevant":[{"course":645428,"file":"Elevator"}]}
+{"id":"ee-tech","type":"paraphrase","course":645428,"query":"what should I expect when an employer asks me to code on a whiteboard","relevant":[{"course":645428,"file":"Technical Interviews"}]}
+{"id":"x-db2-host","type":"cross_course","course":null,"query":"DB2 server hostname to ssh into","relevant":[{"course":784295,"file":"Accessing the DB2"}]}
+{"id":"x-stemble","type":"cross_course","course":null,"query":"stemble access code not working","relevant":[{"course":627566,"thread":"Lab Admin"}]}
+{"id":"x-ltsa","type":"cross_course","course":null,"query":"LTSA download link","relevant":[{"course":803603,"file":"Tutorial ?1"}]}
+{"id":"x-iclicker","type":"cross_course","course":null,"query":"iClicker join code","relevant":[{"course":644672,"file":"iClicker Registration"}]}
+{"id":"x-late-lo","type":"cross_course","course":null,"query":"linear optimization late assignment penalty per day","relevant":[{"course":781481,"file":"outline","pages":[5]}]}
+{"id":"x-gauss","type":"cross_course","course":null,"query":"Gauss's law electric flux through a closed surface","relevant":[{"course":641926,"file":"Gauss|Final Review"}]}
+{"id":"x-grace","type":"cross_course","course":null,"query":"stats homework 48 hour grace period","relevant":[{"course":800761,"file":"Course Outline","pages":[6]}]}
+{"id":"x-pitch","type":"cross_course","course":null,"query":"elevator pitch for career fairs","relevant":[{"course":645428,"file":"Elevator"}]}

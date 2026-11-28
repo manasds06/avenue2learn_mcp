@@ -67,7 +67,26 @@ def search(
     if not query:
         return []
 
-    # --- vector leg -------------------------------------------------------
+    vector_ranked = vector_candidates(store, embedder, query, org_unit_id=org_unit_id)
+    keyword_ranked = keyword_candidates(store, query, org_unit_id=org_unit_id)
+    return fuse_and_rank(
+        store, vector_ranked, keyword_ranked, top_k=top_k, tz_name=tz_name
+    )
+
+
+# The two legs and the fusion step are public so the retrieval eval
+# (evals/run_retrieval_eval.py) can switch each leg off and measure what it
+# contributes, while running exactly the code the server runs.
+
+
+def vector_candidates(
+    store: Store,
+    embedder: Embedder,
+    query: str,
+    *,
+    org_unit_id: int | None = None,
+) -> list[int]:
+    """Chunk ids ranked by cosine similarity, best first, at most CANDIDATES."""
     vector_ranked: list[int] = []
     try:
         matrix, ids = store.load_vectors(org_unit_id)
@@ -97,10 +116,44 @@ def search(
                     ]
     except Exception as exc:  # noqa: BLE001 -- keyword leg can still answer
         log.warning("vector search unavailable: %s", exc)
+    return vector_ranked
 
-    # --- keyword leg ------------------------------------------------------
-    keyword_ranked = [cid for cid, _ in store.fts_search(query, CANDIDATES, org_unit_id)]
 
+def keyword_candidates(
+    store: Store,
+    query: str,
+    *,
+    org_unit_id: int | None = None,
+    use_heading: bool = True,
+) -> list[int]:
+    """Chunk ids ranked by FTS5 BM25, best first, at most CANDIDATES.
+
+    `use_heading=False` is the pre-v2 body-only behaviour, for the eval.
+    """
+    return [
+        cid
+        for cid, _ in store.fts_search(
+            query, CANDIDATES, org_unit_id, use_heading=use_heading
+        )
+    ]
+
+
+def fuse_and_rank(
+    store: Store,
+    vector_ranked: list[int],
+    keyword_ranked: list[int],
+    *,
+    top_k: int = 8,
+    tz_name: str = "America/Toronto",
+    adjust: bool = True,
+) -> list[Result]:
+    """RRF-fuse the legs, apply role/recency penalties, return the top_k.
+
+    With one leg empty, RRF reduces to that leg's own order, which is what
+    lets the eval score a single leg through this same function.
+    `adjust=False` exists only for the eval's ablation; the server always
+    adjusts.
+    """
     if not vector_ranked and not keyword_ranked:
         return []
 
@@ -112,10 +165,11 @@ def search(
         row = rows.get(chunk_id)
         if row is None:
             continue
+        factor = _adjust(row) if adjust else 1.0
         scored.append(
             Result(
                 chunk_id=chunk_id,
-                score=round(base * _adjust(row), 6),
+                score=round(base * factor, 6),
                 text=row["text"],
                 citation=_citation(row, tz_name),
             )

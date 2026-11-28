@@ -2,8 +2,6 @@
 
 Each is a bug that existed on `main` and was fixed by taking the correction from
 the `manas` branch. They live together so it is obvious what must never regress.
-
-See MERGE-NOTES.md for how each was found.
 """
 
 from __future__ import annotations
