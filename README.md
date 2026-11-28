@@ -1,114 +1,63 @@
 # avenue2learn_mcp
 
-An MCP server that gives an AI assistant access to **Avenue to Learn**, McMaster University's D2L Brightspace instance.
+An MCP server for Avenue to Learn, McMaster's Brightspace (D2L) site. It lets Claude, or any other MCP client, read my courses: deadlines, grades, announcements, forum threads and course files. It also keeps a local search index over the files, so questions like "what's the late penalty in 2C03?" get answered from the outline itself, with the file and page cited.
 
-Ask your assistant what's due this week, what the marking scheme actually says, or what you need on the final — and get answers grounded in your real course data instead of guesses.
+I built it because the answers to most of my course questions were somewhere on Avenue, spread across a dozen courses, and finding them meant a lot of clicking.
 
-> **Status: server implemented; unauthenticated half of Phase 0 done.**
-> All 17 read tools are built, the server runs over stdio, **196 tests pass**, and
-> the RAG pipeline is verified end-to-end with real local embeddings.
->
-> Probing Avenue without credentials already corrected three wrong assumptions —
-> including that **Brightspace lives at `avenue.cllmcmaster.ca`**, not
-> `avenue.mcmaster.ca` (a static landing page where every `/d2l/*` path 404s).
-> Details in [`docs/08-api-probe-results.md`](docs/08-api-probe-results.md).
->
-> **Still unvalidated against a logged-in account** — the instructor-scope routes
-> in [`docs/02-api-surface.md`](docs/02-api-surface.md) may degrade. Start at
-> [`docs/00-overview.md`](docs/00-overview.md).
+## What it can do
 
----
+17 tools, all read-only:
 
-## What it will do
+- **Courses and files:** list enrolled courses, walk a course's content tree, read a file (PDF, Word, PowerPoint, HTML) as text, or render one page as an image so the model can look at a diagram.
+- **Deadlines:** assignments and quizzes across every course in one list, converted to Toronto time.
+- **Grades:** your scores per course, plus a summary that works out what you need on the remaining work for a target grade. Brightspace doesn't expose gradebook rules like drop-the-lowest, so if the weights aren't available it says so instead of guessing.
+- **Announcements, discussions, what's new:** recent instructor posts, forum threads, and everything posted since you last checked.
+- **Class list:** instructors and TAs with contact details. Students are left out on purpose (see Privacy).
+- **Search:** `sync_course_materials` downloads and indexes a course; `search_course_materials` searches it. Search is hybrid: BM25 keyword search and embeddings, fused with reciprocal rank fusion.
+- **Status:** whether the session is alive and what's indexed.
 
-| | |
-|---|---|
-| 📚 **Courses** | List your enrollments and browse each course's Content tree |
-| 📅 **Deadlines** | Cross-course view of what's due — assignments *and* quizzes, in correct local time |
-| 📝 **Assignments** | Due dates, instructions, point values, submission status |
-| 📊 **Grades** | Your scores, plus "what do I need on the final for an A-?" |
-| 📢 **Announcements** | Recent posts from your instructors |
-| 💬 **Discussions** | Forum threads — often the only place an instructor's clarification exists |
-| 🆕 **What's new** | Everything posted since you last checked, across every course |
-| 🔍 **Semantic search** | Over outlines, slides, specs, **and forum threads** — always **with citations** |
-| 🖼️ **Page rendering** | Render a slide or PDF page as an image, so diagrams can actually be seen |
-| 🩺 **Diagnostics** | `get_status` — session state, what's indexed, what's enabled |
+There is one write tool, `submit_assignment`. It isn't registered unless you set `AVENUE_MCP_ENABLE_WRITES=1`, so by default the model can't see it at all. With it on, the first call is always a dry run that shows what would be submitted, an actual submit needs `confirm=True`, and every attempt is logged locally. I haven't used it on a real assignment.
 
-Example questions it's built to answer:
+## How login works
 
-- *"What's due in the next two weeks?"*
-- *"What did I miss this week?"*
-- *"What's the late penalty in 2C03?"* → answered from the actual outline, cited to file and page
-- *"Does A3 want the recursive version?"* → found in a forum thread, attributed to your instructor and dated
-- *"How am I doing in MATH 2Z03, and what do I need on the final?"*
-- *"Explain the diagram on slide 14 of the Week 8 deck"* → renders the actual slide
+D2L's official API needs an app registered by a Brightspace admin, which students can't get. So `avenue-mcp login` opens a real browser, you sign in with your MacID and 2FA, and the server saves the session cookies. After that it calls the same REST endpoints Avenue's own web pages use, with exactly your permissions.
 
-## How it works
+Sessions last about 6.8 hours (measured, not what I expected; I'd assumed a day), so you log in again roughly twice a day. Search still works while logged out, since the index is on disk.
 
-Three design decisions worth knowing up front:
+A few things I only found by testing against a real logged-in account:
 
-**Authentication is a real browser login.** D2L's official API path (Valence OAuth) requires a Brightspace administrator to register an application — students can't. So instead you log in once through a real browser with your MacID and MFA, and the server reuses that session to call the same REST API Brightspace's own frontend uses. You get exactly your own permissions, nothing more. → [`docs/01-authentication.md`](docs/01-authentication.md)
+- Brightspace is at `avenue.cllmcmaster.ca`. `avenue.mcmaster.ca` is just a landing page.
+- The calendar endpoint rejects timestamps without milliseconds and returns the same 400 error as when the parameter is missing.
+- A 403 with an HTML body doesn't mean your session expired; some course routes return it on a live session. The client now checks whether the session is alive before telling you to log in again.
+- The "my submissions" route is blocked for students even though D2L documents it as a learner route. Assignments now say their submission status is unknown instead of wrongly claiming you haven't submitted.
 
-Worth knowing what *doesn't* work: you cannot register your own Microsoft Entra app and exchange a MacID token for Avenue access. Entra tokens are scoped to the app that requested them, and Brightspace won't accept one. The browser has to complete the handshake with Avenue — which from your side looks identical anyway.
+## Privacy
 
-**The server contains no AI model.** It fetches, parses, and returns structured data. All the reasoning happens in your MCP client. No API keys, works with any client, and a tool call is a network fetch rather than an inference.
-
-**Course material never leaves your machine.** The search index is built with local embeddings and stored in local SQLite. Your coursework isn't uploaded anywhere. → [`docs/04-rag-design.md`](docs/04-rag-design.md)
-
-**Local search survives an expired session.** The index is on disk, so `search_course_materials` keeps working when your Avenue cookies die. Only the live-data tools degrade.
-
-```
-Claude Code / Desktop
-        │  MCP over stdio
-   ┌────▼─────────────────────────────┐
-   │  avenue-mcp  (Python + FastMCP)  │
-   │  tools · client · auth · rag     │
-   └────┬───────────────────┬─────────┘
-        │ session cookies   │ local index
-        ▼                   ▼
-  avenue.mcmaster.ca   ~/.avenue-mcp/
-```
-
-## Read-only by default
-
-Every tool in v1 is read-only. The server **cannot** submit an assignment — not "shouldn't", cannot.
-
-Submission is designed but deferred: gated behind an explicit environment flag, requiring a dry-run preview and a deliberate confirmation. When the flag is off, the write tool isn't registered at all, so the model never sees it.
-
-The reason is simple: **a submission cannot be undone.** Every read operation can be retried at zero cost; submitting the wrong file is permanent and visible to your instructor. → [`docs/07-risks-and-policy.md`](docs/07-risks-and-policy.md)
-
-There is exactly one write operation ever contemplated — submitting your own file to your own assignment, with an optional comment attached. Deliberately absent, permanently: posting to discussions, retrieving quiz questions, anything instructor-side.
-
-## Documentation
-
-| Doc | Contents |
-|---|---|
-| [`00-overview.md`](docs/00-overview.md) | **Start here.** Goals, glossary, architecture |
-| [`01-authentication.md`](docs/01-authentication.md) | How we authenticate, and why the obvious way is closed |
-| [`02-api-surface.md`](docs/02-api-surface.md) | Every Valence route, with permission status |
-| [`03-mcp-tools.md`](docs/03-mcp-tools.md) | The tool catalog |
-| [`04-rag-design.md`](docs/04-rag-design.md) | Course-file search, end to end |
-| [`05-architecture.md`](docs/05-architecture.md) | Modules, config, errors, caching |
-| [`06-roadmap.md`](docs/06-roadmap.md) | Phases and exit criteria |
-| [`07-risks-and-policy.md`](docs/07-risks-and-policy.md) | Academic integrity, ToS, data handling |
-| [`08-api-probe-results.md`](docs/08-api-probe-results.md) | Phase 0 findings *(template — not yet run)* |
+- No AI model runs inside the server. It fetches and parses; your MCP client does the reasoning.
+- Course files are indexed locally, with local embeddings (`bge-small-en-v1.5` via fastembed) in SQLite under `~/.avenue-mcp/`. Nothing is uploaded except what your MCP client sends to its own model.
+- The class list route returns the full roster to students, with names and emails for every student in the course. The tool returns only instructors and TAs, plus a student count, so a lecture hall's personal information doesn't get sent to a model provider.
+- The session file is as good as being logged in. Don't commit or share it.
 
 ## Setup
 
+Needs Python 3.11+.
+
 ```bash
-git clone <this repo> && cd avenue2learn_mcp
-python3 -m venv .venv && .venv/bin/pip install -e .
-.venv/bin/playwright install chromium     # login only
+git clone https://github.com/manasds06/avenue2learn_mcp.git
+cd avenue2learn_mcp
+python3 -m venv .venv
+.venv/bin/pip install -e .
+.venv/bin/playwright install chromium   # only used for login
 ```
 
-Sign in once (opens a real browser for MacID + 2FA):
+Log in, then check it worked:
 
 ```bash
 .venv/bin/avenue-mcp login
-.venv/bin/avenue-mcp status                # confirm it worked
+.venv/bin/avenue-mcp status
 ```
 
-Register with your MCP client:
+Add it to your MCP client. For Claude Desktop or Claude Code:
 
 ```json
 {
@@ -121,97 +70,65 @@ Register with your MCP client:
 }
 ```
 
-Then ask your assistant to `sync_course_materials` for a course, and search becomes available. First sync downloads the embedding model (~130 MB) once.
+Then ask it to sync a course before searching it. The first sync downloads the embedding model (about 130 MB).
 
-Optional: `sudo apt install libreoffice-impress` to render PowerPoint slides as images. PDF rendering needs nothing extra.
+Rendering PowerPoint slides as images needs LibreOffice (`brew install --cask libreoffice` on macOS). PDFs work without it.
 
-### CLI
+Commands:
 
-| Command | Purpose |
+| Command | What it does |
 |---|---|
-| `avenue-mcp login` | Browser sign-in; persists the session |
-| `avenue-mcp status` | Session + index state (`--offline` skips the network) |
-| `avenue-mcp serve` | Run the MCP server over stdio |
-| `avenue-mcp logout` | Delete the local session file |
-| `avenue-mcp reindex --course ID` | Clear a course's index so it can be rebuilt |
+| `avenue-mcp login` | Sign in through a browser and save the session |
+| `avenue-mcp status` | Session and index state (`--offline` skips the network) |
+| `avenue-mcp serve` | Run the server over stdio (your MCP client does this) |
+| `avenue-mcp logout` | Delete the saved session |
+| `avenue-mcp reindex --course ID` | Clear a course's index so it gets rebuilt |
 
-### Verifying
+Settings are environment variables prefixed with `AVENUE_MCP_` (see `src/avenue_mcp/config.py`).
+
+## Tests
 
 ```bash
-.venv/bin/python -m pytest -q                   # 250 tests, no network
-.venv/bin/python scripts/probe_unauth.py        # live probe, no login needed
-.venv/bin/python scripts/smoke_login_chain.py   # login flow up to the password box
-.venv/bin/python scripts/smoke_server.py        # server over real stdio
-.venv/bin/python scripts/smoke_rag.py           # RAG round-trip, real embeddings
-.venv/bin/python scripts/probe.py --course ID   # Phase 0 proper — needs login
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/python -m pytest -q
 ```
 
-The test suite includes a mock Brightspace (`tests/test_integration_tools.py`) that runs every tool in two worlds — one where all routes are permitted, one where the instructor-scope routes return `403` — so the degraded paths are exercised, not just assumed.
-
-## Stack
-
-Python 3.11+ · MCP ≥2.0 (`MCPServer`) · httpx · Playwright (login only) · SQLite + FTS5 · fastembed · pymupdf / python-docx / python-pptx · LibreOffice (optional, slide rendering)
-
-Deliberately absent: any LLM SDK.
+314 tests, no network needed. They include a mock Brightspace that runs every tool twice: once with every route allowed, and once with the instructor-only routes returning 403, so the fallback paths actually get tested.
 
 ## Retrieval evaluation
 
-`evals/` scores `search_course_content` against a labelled question set, through the server's own ranking code (`rag/retrieve.py`), at the server's `top_k=8`:
+`evals/` scores search against 97 labelled questions over my own synced courses (12 courses, 434 documents, 8,048 chunks), using the server's own ranking code at its default `top_k=8`:
 
 ```bash
 .venv/bin/python evals/run_retrieval_eval.py --failures
 ```
 
-It compares BM25 only, embeddings only and RRF, each with and without document headings in the keyword index. It reports Hit@k, MRR with a bootstrap 95% CI, page-level hits, distinct documents per result list, per-question paired comparisons and latency, and it writes per-question results to `evals/results/`. Relevance is judged per document by regex, so every duplicate copy of a lecture counts. Labels that match no indexed document stop the run.
+It compares BM25 only, embeddings only and the fused ranking, and reports Hit@k, MRR with a bootstrap 95% CI, per-question paired comparisons and latency. Results go to `evals/results/`. Relevance is judged per document by regex, so a duplicate copy of a lecture still counts as a hit.
 
-Index used: 12 courses, 434 documents, 8,048 chunks, bge-small-en-v1.5. Question set: 97 questions across 6 types.
+The first run showed keyword search doing badly when the query names a document ("2021 practice exam answer key", "Test 1 2011 solutions"): MRR 0.57 on those. The embeddings already saw file names, because a file header is prepended before embedding, but the keyword index only had the chunk text. So schema v2 adds a heading column (course, module, title, file or thread name) to the keyword index. Old indexes migrate in place when opened, with no re-download or re-embedding.
 
-### Result: document headings in the keyword index (schema v2)
-
-The first run found that the keyword leg did badly on queries that name a document ("2021 practice exam answer key", "Test 1 2011 solutions"). Its MRR on those was 0.57. The embedding leg already saw file names, because `chunk.file_context_header` is prepended before embedding. FTS indexed only the chunk body, so BM25 never did.
-
-Schema v2 adds a `heading` column to `chunks_fts` holding course, module, title and file or thread name, with equal BM25 weight. Existing indexes migrate in place on open: the FTS table is rebuilt from `chunks` and `documents` in one transaction, with no re-download and no re-embedding.
-
-| config (served = RRF + penalties) | Hit@1 | Hit@8 | MRR@8 (95% CI) | misses |
+| Configuration | Hit@1 | Hit@8 | MRR@8 (95% CI) | Misses |
 |---|---|---|---|---|
-| v1: served, body-only keywords | 0.74 | 0.94 | 0.805 (0.73–0.87) | 6 |
-| **v2: served, with headings** | **0.78** | **0.97** | **0.842** (0.78–0.90) | **3** |
-| BM25 only, body → headings | 0.67 → 0.74 | 0.91 → 0.94 | 0.745 → 0.801 | |
-| embeddings only (unchanged) | 0.75 | 0.97 | 0.829 | |
+| Before: fused, keywords on chunk text only | 0.74 | 0.94 | 0.805 (0.73–0.87) | 6 |
+| **After: fused, keywords include headings** | **0.78** | **0.97** | **0.842** (0.78–0.90) | **3** |
+| BM25 only, before → after | 0.67 → 0.74 | 0.91 → 0.94 | 0.745 → 0.801 | |
+| Embeddings only (unchanged) | 0.75 | 0.97 | 0.829 | |
 
-- Per question, v2 beats v1 on 11, ties on 84 and loses on 2 (two-sided sign test p = 0.02). The CIs overlap; the paired comparison is the evidence for the change.
-- BM25 MRR on name lookups rose from 0.57 to 0.80.
-- Fusion now edges past embeddings alone (14 better, 11 worse), but that is not significant (p = 0.69).
-- Paraphrase queries did not improve (0.70 → 0.69).
-- Cost: distinct documents per 8 results fell from 4.7 to 4.6, because a name match pulls several chunks of the same file. Query latency is 11 ms at p50 and 16 ms at p95.
+- Per question, the change wins 11, ties 84 and loses 2 (sign test p = 0.02). The confidence intervals overlap, so the paired comparison is the real evidence.
+- Keyword MRR on name lookups went from 0.57 to 0.80. Paraphrased questions didn't improve (0.70 → 0.69).
+- Fused search now edges out embeddings alone, but not significantly (p = 0.69).
+- Queries take 11 ms at p50 and 16 ms at p95.
 
-Still open:
+Still not fixed:
 
-- The 3 remaining misses are abbreviation mismatches ("homework 2" vs `hw2`, "winter 2025" vs `W25`) and one outline page.
-- The role penalty never fires, because every indexed discussion post has `author_role = "Unknown"`.
-- Many lectures are indexed in two or three copies.
+- The 3 remaining misses are abbreviations ("homework 2" vs `hw2`, "winter 2025" vs `W25`) and one outline page.
+- Instructor posts are supposed to rank higher, but every indexed post has an unknown author role, so that boost never applies.
+- Many lectures are indexed two or three times because instructors upload duplicates.
 
-v1 of the question set was drafted with an AI assistant from the index and checked against chunk text. Questions you have actually asked are worth more, so add them to `evals/retrieval_questions.jsonl`.
+I drafted the first question set with an AI assistant from the index, then checked each one against the chunk text. Real questions are better, so I add the ones I actually ask to `evals/retrieval_questions.jsonl`.
 
-## Next step
+## Use it responsibly
 
-**Step 0a — twenty minutes, before writing anything.** Install an existing D2L MCP server (`npx brightspace-mcp-server@latest`) and point it at Avenue. If it lists your courses, the cookie-session auth premise is validated. If it fails, *how* it fails tells us what McMaster's Entra chain does to browser automation.
+This is a study aid for material you already have access to. Your instructor's AI policy applies; check the course outline. Run it for your own account only, not on behalf of anyone else, and don't redistribute course materials, which belong to the instructors. It isn't approved by McMaster; real API access would have to come through UTS.
 
-**Then Phase 0 — the probe.** Several API routes are documented as instructor-scope, and whether a student account can reach them determines what the assignment, quiz, and grade-projection features can honestly promise.
-
-Details in [`docs/06-roadmap.md`](docs/06-roadmap.md); the results template is [`docs/08-api-probe-results.md`](docs/08-api-probe-results.md).
-
-## Before you use this
-
-This is a **study aid**, not a homework machine. It helps you find, understand, and organize material you already have access to.
-
-- Your instructor's AI policy governs. Check your course outline.
-- Personal use only — your account, your machine. Don't run it for others or host it.
-- This is not a McMaster-sanctioned integration. Asking UTS about official API access is the clean long-term fix.
-- Course materials are instructor intellectual property. Don't redistribute them.
-
-Read [`docs/07-risks-and-policy.md`](docs/07-risks-and-policy.md) before enabling anything that writes.
-
-## Not affiliated with
-
-McMaster University, D2L, or Desire2Learn. "Avenue to Learn", "Brightspace", and "D2L" are their respective owners' marks.
+Not affiliated with McMaster University or D2L. "Avenue to Learn", "Brightspace" and "D2L" belong to their owners.
